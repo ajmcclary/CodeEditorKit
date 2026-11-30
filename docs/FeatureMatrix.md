@@ -1,6 +1,6 @@
 # Feature Matrix
 
-What works on the package's Apple platforms. Reflects the current `Package.swift` layout: macOS 27.0+, Swift 6.3, strict concurrency, TextKit2-only, and a split target graph with a small umbrella product. Mac Catalyst was retired in 0.2.0.
+What works on the package's Apple platforms. Reflects the current `Package.swift` layout: macOS 15.0+, Swift 6.3, strict concurrency, TextKit2-only, and a split target graph with a small umbrella product. Mac Catalyst was retired in 0.2.0.
 
 **The iOS column is a statement about the source, not a supported configuration.** The manifest no longer declares an iOS floor (see [Platform Requirements](README.md#platform-requirements)), so an iOS build of the package as published fails at graph validation. A ✅ below means that product compiled cleanly for `generic/platform=iOS` while `.iOS("27.0")` was temporarily declared during the macOS 27 migration.
 

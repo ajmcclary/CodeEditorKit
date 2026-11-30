@@ -5,15 +5,26 @@ All notable changes to CodeEditorKit are documented in this file.
 Entries dated before the 2026-07-25 rename deliberately keep the package's
 former name, `CodeEditorPlugin` — they record what shipped at the time.
 
-## [0.1.0-beta.19] - 2026-11-20
+## [0.1.0-beta.19] - 2026-11-30
 
-This release remediates the 2026-11-20 code review's SQL finding and
-publishes the WorkspaceKit confinement floor that 0.1.0-beta.18 did not.
+This release remediates the 2026-11-20 code review's SQL finding, publishes
+the WorkspaceKit confinement floor that 0.1.0-beta.18 did not, and lowers the
+platform floor.
 
 ### Changed
 
-- **Requires WorkspaceKit 0.1.0-beta.15 or later** (was 0.1.0-beta.12), the
-  first release with confined workspace access.
+- **Platform floor lowered from macOS 27 to macOS 15.** The 27 floor was the
+  workspace default, not a requirement of this package; macOS 15 is the lowest
+  floor its dependencies allow. No source change. iOS is still not declared.
+- **Requires WorkspaceKit 0.1.0-beta.17 or later** (was 0.1.0-beta.12).
+  0.1.0-beta.15 is the first release with confined workspace access;
+  0.1.0-beta.17 is the first with the macOS 15 floor. In it
+  `PathSearchIndex`, reachable through the `CodeEditorWorkspace` re-export,
+  is `@available(macOS 15.4, *)`.
+- **Requires DesignKit 3.0.2, LanguageKit 0.2.1 and ProcessKit 0.1.0-beta.8
+  or later** (were 3.0.1, 0.2.0 and 0.1.0-beta.6): the first release of each
+  with a floor at or below macOS 15. SwiftPM rejects a dependency whose floor
+  is above the consumer's, so the earlier releases cannot be resolved.
 
 ### Fixed
 

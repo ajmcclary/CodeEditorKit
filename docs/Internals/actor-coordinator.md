@@ -98,8 +98,8 @@ try await coordinator.fileSystem.writeFile(content, to: destinationURL)
 
 ## Platform requirements
 
-`ActorCoordinator` supports the package deployment targets: macOS 26.0+ and
-iOS/iPadOS 26.0+.
+`ActorCoordinator` supports the package deployment target: macOS 15.0+. The
+manifest declares no iOS floor.
 
 ## See also
 

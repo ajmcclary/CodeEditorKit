@@ -9,19 +9,17 @@
 /// ## Requirements
 ///
 /// - **Swift**: 6.3 or later
-/// - **Platforms** (intentional — targets the current Apple OS family):
-///   - macOS 27.0+
+/// - **Platforms**:
+///   - macOS 15.0+
 ///   - iOS: **not declared.** The floor was `.iOS("26.0")` until the macOS 27
 ///     migration; it was removed rather than raised because the
 ///     `CodeEditorWorkspace` product cannot build for iOS. See the comment on
-///     `platforms:` below for the failing symbols and the measured scope —
-///     every other product does build for iOS 27.
+///     `platforms:` below for the failing symbols and the measured scope.
 ///
 /// Mac Catalyst is **not supported.** The framework went pure SwiftUI +
 /// native AppKit/UIKit in 0.2.0 — see `CHANGELOG.md` for the rationale.
 ///
-/// Consumers on older OS releases should pin a future LTS tag rather than expect
-/// the floor to be lowered. See `docs/README.md` § Platform Requirements.
+/// See `docs/README.md` § Platform Requirements.
 ///
 /// ## Installation
 ///
@@ -125,7 +123,16 @@ let package = Package(
     // it reports success while emitting macOS objects unless it is also given
     // `-Xswiftc -sdk -Xswiftc "$(xcrun --sdk iphoneos --show-sdk-path)"`.
     // Only xcodebuild with an iOS destination actually cross-compiles.
-    platforms: [.macOS("27.0")],
+    //
+    // macOS floor: 15, lowered from 27 in 0.1.0-beta.19. The 27 floor was the
+    // workspace default, not a requirement of this package. 15 is the lowest
+    // floor its dependencies allow — ProcessKit 0.1.0-beta.8 and WorkspaceKit
+    // 0.1.0-beta.17 declare macOS 15 (both use `Synchronization.Mutex`);
+    // DesignKit 3.0.2 and LanguageKit 0.2.1 declare macOS 14 — and the package
+    // builds and tests at it with no source change. The version numbers in
+    // the iOS record above are the ones measured at the time, kept as
+    // evidence; they are not today's dependency floors.
+    platforms: [.macOS(.v15)],
     products: [
         .library(
             name: "CodeEditorAnnotations",
@@ -205,18 +212,22 @@ let package = Package(
         )
     ],
     dependencies: [
-        .package(url: "https://github.com/ajmcclary/DesignKit.git", from: "3.0.1"),
-        .package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.0")),
+        // The four first-party lower bounds below each name the first release
+        // of that package with a platform floor at or below this package's
+        // macOS 15. SwiftPM rejects a dependency whose floor is above the
+        // consumer's, so an earlier release (macOS 27) cannot satisfy them.
+        .package(url: "https://github.com/ajmcclary/DesignKit.git", from: "3.0.2"),
+        .package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.1")),
         // Neutral POSIX process primitives (spawn/lifecycle/ordered byte
         // streams) — the ProcessKit "proof-of-two" shared with RepoPrompt.
         // Prerelease lower bound named explicitly (SwiftPM only resolves
         // prerelease tags when the requirement itself names one).
-        .package(url: "https://github.com/ajmcclary/ProcessKit.git", .upToNextMinor(from: "0.1.0-beta.6")),
+        .package(url: "https://github.com/ajmcclary/ProcessKit.git", .upToNextMinor(from: "0.1.0-beta.8")),
         // Workspace file-tree contracts + macOS adapter, promoted out of this
         // package's CodeEditorWorkspace target (workspace decomposition
         // step 5) — that target is now an @_exported re-export shim.
         // Prerelease lower bound named explicitly (same rule as ProcessKit).
-        .package(url: "https://github.com/ajmcclary/WorkspaceKit.git", .upToNextMinor(from: "0.1.0-beta.15")),
+        .package(url: "https://github.com/ajmcclary/WorkspaceKit.git", .upToNextMinor(from: "0.1.0-beta.17")),
         .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.0.0"),
         .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.0.0"),
         // Test-only dependency. Upstream 1.19.3 builds cleanly under the

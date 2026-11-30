@@ -9,15 +9,13 @@ A modern code editor framework for Apple platforms — TextKit2, Swift 6 strict 
 
 ## Platform Requirements
 
-This package targets the current Apple OS family deliberately:
-
 | Platform | Minimum |
 |---|---|
-| macOS | 27.0 |
+| macOS | 15.0 |
 | iOS / iPadOS | not declared (see below) |
 | Swift toolchain | 6.3 |
 
-The floor is deliberate: the package targets the current Apple OS family and rejects deprecation paths for older OS generations. If you need broader OS coverage, pin a future LTS tag rather than building from `main`.
+macOS 15 is the lowest floor the package's dependencies allow (ProcessKit and WorkspaceKit need macOS 15), and the package builds and tests at it. It was macOS 27 until 0.1.0-beta.19.
 
 **iOS is no longer declared.** The manifest carried `.iOS("26.0")` until the macOS 27 migration. It was removed rather than raised to 27.0 because the `CodeEditorWorkspace` product is an `@_exported` re-export of `WorkspaceKit`, which declares no iOS floor of its own (its `WorkspaceFileSystem` target uses the FSEvents C API unguarded). An iOS build of the full package graph fails inside WorkspaceKit. The scope was measured: with `.iOS("27.0")` declared, `CodeEditorKit`, `CodeEditorUI`, `CodeEditorLSPIntegration`, and `CodeEditorSearch` all built cleanly for `generic/platform=iOS`, and between them those four cover the target closures of the other 18 products — so the WorkspaceKit edge is the only blocker among the products. (`CodeEditorSmartEditing` is not productized, has no scheme, and was not reached; its iOS status is unverified.) See the `platforms:` comment in `Package.swift` for the exact failing symbols.
 
