@@ -183,7 +183,7 @@ import UIKit
 ///
 @available(macOS 10.15, iOS 13.0, *)
 @MainActor
-public final class MemoryMonitor: ObservableObject {
+public final class MemoryMonitor: ObservableObject, Sendable {
     // MARK: - Dependencies
 
     /// Memory provider for platform-specific memory information
