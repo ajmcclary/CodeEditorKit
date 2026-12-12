@@ -61,13 +61,16 @@ public final class SearchReplaceEngine: ObservableObject {
 
         // Cancel any existing search
         currentSearchTask?.cancel()
+        currentSearchTask = nil
 
         // Use provided options or default
         let searchOptions = options ?? self.searchOptions
         self.searchOptions = searchOptions
 
         isSearching = true
-        defer { isSearching = false }
+        defer {
+            if currentSearchTask == nil { isSearching = false }
+        }
 
         guard !pattern.isEmpty else {
             currentSearchResults = []
@@ -95,7 +98,10 @@ public final class SearchReplaceEngine: ObservableObject {
             } onCancel: {
                 searchTask.cancel()
             }
-            if currentSearchTask == searchTask { currentSearchTask = nil }
+            // A completed worker can still be waiting for this actor when
+            // clearAll or a newer find invalidates the scan.
+            guard currentSearchTask == searchTask else { return [] }
+            currentSearchTask = nil
 
             guard !Task.isCancelled, !searchTask.isCancelled,
                   self.textView === textView else { return [] }
@@ -288,6 +294,11 @@ public final class SearchReplaceEngine: ObservableObject {
     /// Drop all search state and clear in-editor match highlights.
     /// Synchronous — no scanning happens.
     public func clearAll() {
+        currentSearchTask?.cancel()
+        currentSearchTask = nil
+        isSearching = false
+        resultsTextGeneration = nil
+        resultsQuery = nil
         currentSearchResults = []
         currentSearchIndex = -1
         updateStatistics(for: [])

@@ -93,6 +93,28 @@ final class SearchReplaceEngineScalingTests: XCTestCase {
         return runs
     }
 
+    func testClearingDuringAScanPreventsPublicationAndRetries() async {
+        let view = makeView(String(repeating: "foo bar\n", count: 5_000))
+        let engine = SearchReplaceEngine()
+        engine.attach(to: view)
+        var options = SearchOptions()
+        options.flashResult = false
+        // This main-actor task runs when findAll suspends for its detached scan.
+        let clear = Task {
+            XCTAssertTrue(engine.isSearching)
+            view.string = "bar"
+            engine.clearAll()
+            XCTAssertFalse(engine.isSearching)
+        }
+        let results = await engine.findAll(pattern: "bar", options: options, selectFirstResult: false)
+        await clear.value
+        XCTAssertTrue(results.isEmpty)
+        XCTAssertTrue(engine.currentSearchResults.isEmpty)
+        XCTAssertEqual(engine.currentSearchIndex, -1)
+        XCTAssertEqual(engine.searchStatistics.totalMatches, 0)
+        XCTAssertEqual(backgroundRuns(in: view), 0)
+    }
+
     func testClearingInsideTheFlashLeavesNoHighlightBehind() async throws {
         let view = makeView("alpha beta alpha")
         let engine = SearchReplaceEngine()
