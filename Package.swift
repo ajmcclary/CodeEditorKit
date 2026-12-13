@@ -43,7 +43,24 @@
 /// - Strict concurrency checking enabled for Swift 6 compatibility
 /// - Optimized for both debug and release builds
 
+import Foundation
 import PackageDescription
+
+/// A first-party dependency. Beside a checkout of the dependency (both packages
+/// checked out as git submodules of one repository, in one directory) this is
+/// that checkout, so a build that also names it by path sees one location for
+/// the package. Anywhere else (a clone of this repository alone, or this
+/// package resolved by URL) it is the published release. Set
+/// `KIT_DEPENDENCIES=url` to get the release in either case.
+func firstParty(_ directory: String, _ release: Package.Dependency) -> Package.Dependency {
+    let here = Context.packageDirectory
+    let files = FileManager.default
+    guard ProcessInfo.processInfo.environment["KIT_DEPENDENCIES"] != "url",
+          files.fileExists(atPath: "\(here)/../../.gitmodules"),
+          files.fileExists(atPath: "\(here)/../\(directory)/Package.swift")
+    else { return release }
+    return .package(path: "../\(directory)")
+}
 
 let swiftSettings: [SwiftSetting] = [
     .swiftLanguageMode(.v6),
@@ -218,18 +235,30 @@ let package = Package(
         // floor is above the consumer's, so an earlier release (macOS 27)
         // cannot satisfy them. DesignKit's bound is its current major version,
         // 4.0.0, whose macOS floor is 15.
-        .package(url: "https://github.com/ajmcclary/DesignKit.git", from: "4.0.0"),
-        .package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.1")),
+        firstParty(
+            "DesignKit",
+            .package(url: "https://github.com/ajmcclary/DesignKit.git", from: "4.0.0")
+        ),
+        firstParty(
+            "LanguageKit",
+            .package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.1"))
+        ),
         // Neutral POSIX process primitives (spawn/lifecycle/ordered byte
         // streams) — the ProcessKit "proof-of-two" shared with RepoPrompt.
         // Prerelease lower bound named explicitly (SwiftPM only resolves
         // prerelease tags when the requirement itself names one).
-        .package(url: "https://github.com/ajmcclary/ProcessKit.git", .upToNextMinor(from: "0.1.0-beta.8")),
+        firstParty(
+            "ProcessKit",
+            .package(url: "https://github.com/ajmcclary/ProcessKit.git", .upToNextMinor(from: "0.1.0-beta.8"))
+        ),
         // Workspace file-tree contracts + macOS adapter, promoted out of this
         // package's CodeEditorWorkspace target (workspace decomposition
         // step 5) — that target is now an @_exported re-export shim.
         // Prerelease lower bound named explicitly (same rule as ProcessKit).
-        .package(url: "https://github.com/ajmcclary/WorkspaceKit.git", .upToNextMinor(from: "0.1.0-beta.17")),
+        firstParty(
+            "WorkspaceKit",
+            .package(url: "https://github.com/ajmcclary/WorkspaceKit.git", .upToNextMinor(from: "0.1.0-beta.17"))
+        ),
         .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.0.0"),
         .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.0.0"),
         // Test-only dependency. Upstream 1.19.3 builds cleanly under the
