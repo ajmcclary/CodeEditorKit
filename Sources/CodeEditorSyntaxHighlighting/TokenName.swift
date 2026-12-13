@@ -64,7 +64,7 @@ public struct TokenName: Hashable, Decodable, CustomStringConvertible, Expressib
     ///
     /// - Note: The value is a UUID to ensure it doesn't conflict with any
     ///         language-specific token names.
-    public static let `default`: TokenName = "EB6F2FBA-B90E-41BC-874E-67916516D889"
+    public static let `default`: TokenName = "EB6F2FBA-B90E-41BC-874E-67916516D889" // gitleaks:allow
 
     /// The internal string value of the token name.
     private let value: String
