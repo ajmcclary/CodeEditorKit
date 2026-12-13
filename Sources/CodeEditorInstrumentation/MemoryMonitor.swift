@@ -183,6 +183,9 @@ import UIKit
 ///
 @available(macOS 10.15, iOS 13.0, *)
 @MainActor
+// The conformance is spelled out so that it is declared in this file, not implied
+// by the `MemoryMonitoring` extension in another one.
+// swiftlint:disable:next redundant_sendable
 public final class MemoryMonitor: ObservableObject, Sendable {
     // MARK: - Dependencies
 

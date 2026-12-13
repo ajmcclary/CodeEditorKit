@@ -128,8 +128,8 @@ let package = Package(
     // workspace default, not a requirement of this package. 15 is the lowest
     // floor its dependencies allow — ProcessKit 0.1.0-beta.8 and WorkspaceKit
     // 0.1.0-beta.17 declare macOS 15 (both use `Synchronization.Mutex`);
-    // DesignKit 3.0.2 and LanguageKit 0.2.1 declare macOS 14 — and the package
-    // builds and tests at it with no source change. The version numbers in
+    // DesignKit 4.0.0 declares macOS 15 and LanguageKit 0.2.1 macOS 14 — and
+    // the package builds and tests at it with no source change. The version numbers in
     // the iOS record above are the ones measured at the time, kept as
     // evidence; they are not today's dependency floors.
     platforms: [.macOS(.v15)],
@@ -212,11 +212,13 @@ let package = Package(
         )
     ],
     dependencies: [
-        // The four first-party lower bounds below each name the first release
-        // of that package with a platform floor at or below this package's
-        // macOS 15. SwiftPM rejects a dependency whose floor is above the
-        // consumer's, so an earlier release (macOS 27) cannot satisfy them.
-        .package(url: "https://github.com/ajmcclary/DesignKit.git", from: "3.0.2"),
+        // The LanguageKit, ProcessKit and WorkspaceKit lower bounds below each
+        // name the first release of that package with a platform floor at or
+        // below this package's macOS 15. SwiftPM rejects a dependency whose
+        // floor is above the consumer's, so an earlier release (macOS 27)
+        // cannot satisfy them. DesignKit's bound is its current major version,
+        // 4.0.0, whose macOS floor is 15.
+        .package(url: "https://github.com/ajmcclary/DesignKit.git", from: "4.0.0"),
         .package(url: "https://github.com/ajmcclary/LanguageKit.git", .upToNextMinor(from: "0.2.1")),
         // Neutral POSIX process primitives (spawn/lifecycle/ordered byte
         // streams) — the ProcessKit "proof-of-two" shared with RepoPrompt.

@@ -5,6 +5,23 @@ All notable changes to CodeEditorKit are documented in this file.
 Entries dated before the 2026-07-25 rename deliberately keep the package's
 former name, `CodeEditorPlugin` — they record what shipped at the time.
 
+## [0.1.0-beta.20] - 2026-12-12
+
+### Changed
+
+- **Requires DesignKit 4.0.0 or later** (was 3.0.2). DesignKit 4.0.0 raises
+  its platform floors (macOS 15, which is this package's floor) and adds a
+  product this package does not use; nothing this package reads from it
+  changed. A consumer that also depends on DesignKit must allow 4.x.
+
+### Fixed
+
+- Suspended searches are invalidated when the editor's matches are cleared.
+- `MemoryMonitor`'s `Sendable` conformance is declared where the class is
+  declared.
+- `swiftlint --strict` passes again: the explicit conformance above is exempt
+  from `redundant_sendable`, with the reason beside it.
+
 ## [0.1.0-beta.19] - 2026-11-30
 
 This release remediates the 2026-11-20 code review's SQL finding, publishes

@@ -1,5 +1,5 @@
 {
-  "originHash" : "5d9dbd32605a1abba0a6456ba5e59fa68bab304f667378d4e876d90a18cd3250",
+  "originHash" : "4c044542576dcaeac166fef41bff38853d3d33fb2ffa2f8264e8e615f7a41afb",
   "pins" : [
     {
       "identity" : "combine-schedulers",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ajmcclary/DesignKit.git",
       "state" : {
-        "revision" : "de973cfdff75224d25368172b970e053c90e7db5",
-        "version" : "3.0.2"
+        "revision" : "1ba46302d80e8a029e475ff7cdc7e9ce94a43d29",
+        "version" : "4.0.0"
       }
     },
     {
