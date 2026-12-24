@@ -212,6 +212,32 @@ CodeEditor(text: $code)
 monitor.stopMonitoring()
 ```
 
+### Unicode Ranges
+
+TextKit and `NSRange` count UTF-16 code units, not Swift `Character`s: "😀" has length 2, and "e" followed by a combining accent also has length 2. Use `TextRangeUtilities` to convert between the two instead of building an `NSRange` from `String.count`:
+
+```swift
+import CodeEditorTextModel
+import Foundation
+
+let text = "a😀e\u{301}" // 3 characters, 5 UTF-16 code units
+
+let emoji = text.range(of: "😀").map { TextRangeUtilities.convert($0, in: text) }           // {1, 2}
+let accented = text.range(of: "e\u{301}").map { TextRangeUtilities.convert($0, in: text) } // {3, 2}
+
+// A range that splits the emoji is still in bounds. Find the whole character instead.
+let split = NSRange(location: 2, length: 1)
+let isInBounds = TextRangeUtilities.isValid(split, in: text) // true
+let index = text.utf16.index(text.startIndex, offsetBy: split.location)
+let wholeEmoji = TextRangeUtilities.convert(text.rangeOfComposedCharacterSequence(at: index), in: text) // {1, 2}
+
+// The end of the document is a valid caret position.
+let caret = NSRange(location: TextRangeUtilities.utf16Length(of: text), length: 0) // {5, 0}
+let atEnd = TextRangeUtilities.substring(inUTF16Range: caret, from: text) // ""
+```
+
+Clamp ranges from untrusted sources with `TextRangeUtilities.clamp(_:to:)` before converting them. Clamping fixes the bounds only. Don't rely on a `nil` conversion to detect a split character, because Foundation implementations differ. `TextRangeUtilities` is the public entry point; the focused types it delegates to are internal to `CodeEditorTextModel`.
+
 ### Language Support
 
 ```swift
