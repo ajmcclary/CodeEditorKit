@@ -55,6 +55,53 @@ final class TextRangeUtilitiesRegressionTests: XCTestCase {
         XCTAssertEqual(TextRangeUtilities.wordRange(at: offsetInsideWord, in: text), wordRange)
     }
 
+    func testCharacterAlignedRangeExpandsSplitCharacters() {
+        let family = "👨‍👩‍👧‍👦"
+        let familyLength = family.utf16.count
+        let cases: [(name: String, text: String, range: NSRange, expected: NSRange)] = [
+            ("high surrogate", "a😀b", NSRange(location: 1, length: 1), NSRange(location: 1, length: 2)),
+            ("low surrogate", "a😀b", NSRange(location: 2, length: 1), NSRange(location: 1, length: 2)),
+            ("caret between surrogates", "a😀b", NSRange(location: 2, length: 0), NSRange(location: 1, length: 2)),
+            ("base without its mark", "ae\u{301}b", NSRange(location: 1, length: 1), NSRange(location: 1, length: 2)),
+            ("mark without its base", "ae\u{301}b", NSRange(location: 2, length: 1), NSRange(location: 1, length: 2)),
+            ("first scalar of a ZWJ emoji", "a\(family)b", NSRange(location: 1, length: 2), NSRange(location: 1, length: familyLength)),
+            ("middle of a ZWJ emoji", "a\(family)b", NSRange(location: 4, length: 2), NSRange(location: 1, length: familyLength)),
+            ("second half of a flag", "a🇺🇸b", NSRange(location: 3, length: 2), NSRange(location: 1, length: 4)),
+            ("both ends split", "😀a😀", NSRange(location: 1, length: 3), NSRange(location: 0, length: 5))
+        ]
+
+        for (name, text, range, expected) in cases {
+            XCTAssertEqual(TextRangeUtilities.characterAlignedRange(range, in: text), expected, name)
+        }
+    }
+
+    func testCharacterAlignedRangeKeepsAlignedRangesAndClampsToTheText() {
+        let text = "a😀e\u{301}"
+        let unchanged = [
+            NSRange(location: 0, length: 0),
+            NSRange(location: 1, length: 0),
+            NSRange(location: 1, length: 2),
+            NSRange(location: 3, length: 2),
+            NSRange(location: 0, length: 5),
+            NSRange(location: 5, length: 0)
+        ]
+
+        for range in unchanged {
+            XCTAssertEqual(TextRangeUtilities.characterAlignedRange(range, in: text), range, "\(range)")
+        }
+
+        let end = NSRange(location: 5, length: 0)
+        XCTAssertEqual(TextRangeUtilities.characterAlignedRange(NSRange(location: 9, length: 1), in: text), end)
+        XCTAssertEqual(
+            TextRangeUtilities.characterAlignedRange(NSRange(location: 4, length: 9), in: text),
+            NSRange(location: 3, length: 2)
+        )
+        XCTAssertEqual(
+            TextRangeUtilities.characterAlignedRange(NSRange(location: 0, length: 0), in: ""),
+            NSRange(location: 0, length: 0)
+        )
+    }
+
     func testRangeMutationPoliciesForInsertionsAndDeletions() {
         let range = NSRange(location: 10, length: 10)
         let insertion = RangeMutation(range: NSRange(location: 15, length: 0), delta: 3)
