@@ -89,22 +89,24 @@ internal enum UTF16RangeConverter {
     package static func characterAlignedRange(_ range: NSRange, in text: String) -> NSRange? {
         let textLength = utf16Length(of: text)
         let clampedRange = RangeValidationPolicy.clamp(range, toTextLength: textLength)
+        let utf16 = text.utf16
+
+        // Ask the standard library, not `Range(_:in:)`: Foundation on macOS 27
+        // converts ranges that split a character.
+        func isCharacterBoundary(_ offset: Int) -> Bool {
+            String.Index(utf16.index(utf16.startIndex, offsetBy: offset), within: text) != nil
+        }
+
         var start = clampedRange.location
-
-        while start >= 0 {
-            var end = NSMaxRange(clampedRange)
-            while end <= textLength {
-                let candidate = NSRange(location: start, length: end - start)
-                if Range(candidate, in: text) != nil {
-                    return candidate
-                }
-                end += 1
-            }
-
-            if start == 0 { break }
+        while start > 0, !isCharacterBoundary(start) {
             start -= 1
         }
 
-        return nil
+        var end = NSMaxRange(clampedRange)
+        while end < textLength, !isCharacterBoundary(end) {
+            end += 1
+        }
+
+        return NSRange(location: start, length: end - start)
     }
 }
