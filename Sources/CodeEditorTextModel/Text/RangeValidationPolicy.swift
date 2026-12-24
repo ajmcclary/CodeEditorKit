@@ -5,6 +5,12 @@ import Foundation
 /// Validation, clamping, and normalization of UTF-16 ranges against text
 /// bounds. Owns the validation result vocabulary that callers use to
 /// distinguish "valid" from "corrected" from "invalid with reason".
+///
+/// Checks compare offsets with the text length only. They don't detect a range
+/// that splits a character; use `UTF16RangeConverter` for that.
+///
+/// Internal to this target; other targets and package consumers call
+/// `TextRangeUtilities`, which documents the full caller contract.
 internal enum RangeValidationPolicy {
     // MARK: - Result Types
 
@@ -66,7 +72,8 @@ internal enum RangeValidationPolicy {
 
     // MARK: - Clamping & Normalization
 
-    /// Clamps a range to fit within specified bounds.
+    /// Moves a range's location into `bounds`, then shortens its length to fit.
+    /// This is not an intersection; see `RangeSetOperations.intersect(_:_:)`.
     package static func clampRange(_ range: NSRange, to bounds: NSRange) -> NSRange {
         let clampedLocation = max(bounds.location, min(range.location, NSMaxRange(bounds)))
         let maxLength = NSMaxRange(bounds) - clampedLocation

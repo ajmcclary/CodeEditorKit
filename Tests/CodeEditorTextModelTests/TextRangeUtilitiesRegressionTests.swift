@@ -23,6 +23,29 @@ final class TextRangeUtilitiesRegressionTests: XCTestCase {
         XCTAssertTrue(TextRangeUtilities.isValid(composedRange, in: text))
     }
 
+    /// Mirrors the "Unicode Ranges" example in README.md. Keep the two in sync.
+    func testReadmeUnicodeRangesExample() throws {
+        let text = "a😀e\u{301}"
+        let emoji = try XCTUnwrap(text.range(of: "😀"))
+        let accented = try XCTUnwrap(text.range(of: "e\u{301}"))
+
+        XCTAssertEqual(text.count, 3)
+        XCTAssertEqual(TextRangeUtilities.convert(emoji, in: text), NSRange(location: 1, length: 2))
+        XCTAssertEqual(TextRangeUtilities.convert(accented, in: text), NSRange(location: 3, length: 2))
+
+        let split = NSRange(location: 2, length: 1)
+        XCTAssertTrue(TextRangeUtilities.isValid(split, in: text))
+        XCTAssertNil(TextRangeUtilities.substring(inUTF16Range: split, from: text))
+        XCTAssertEqual(
+            TextRangeUtilities.characterAlignedRange(split, in: text),
+            NSRange(location: 1, length: 2)
+        )
+
+        let caret = NSRange(location: TextRangeUtilities.utf16Length(of: text), length: 0)
+        XCTAssertEqual(caret, NSRange(location: 5, length: 0))
+        XCTAssertEqual(TextRangeUtilities.substring(inUTF16Range: caret, from: text), "")
+    }
+
     func testLineNumberCountsCRLFLineBreaks() {
         let text = "one\r\ntwo\r\nthree"
 

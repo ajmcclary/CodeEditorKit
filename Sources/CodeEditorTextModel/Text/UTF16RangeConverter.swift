@@ -12,6 +12,9 @@ import Foundation
 /// other coordinate systems used by TextKit2 and Swift `String`. Also owns
 /// UTF-16 length and substring extraction so callers don't reach into
 /// `.utf16.count` directly.
+///
+/// Internal to this target; other targets and package consumers call
+/// `TextRangeUtilities`, which documents the full caller contract.
 internal enum UTF16RangeConverter {
     /// UTF-16 code-unit length used by `NSRange`, `NSTextStorage`, and TextKit.
     package static func utf16Length(of text: String) -> Int {
@@ -58,7 +61,9 @@ internal enum UTF16RangeConverter {
         NSRange(range, in: string)
     }
 
-    /// Converts a UTF-16 `NSRange` to a Swift string range.
+    /// Converts a UTF-16 `NSRange` to a Swift string range, or returns `nil`
+    /// if either end is past the text or inside a `Character`. The location
+    /// and length must not be negative.
     package static func convert(_ nsRange: NSRange, in string: String) -> Range<String.Index>? {
         Range(nsRange, in: string)
     }
@@ -72,6 +77,7 @@ internal enum UTF16RangeConverter {
     }
 
     /// Returns text before a UTF-16 offset, clamped to the document bounds.
+    /// The offset must be on a `Character` boundary; it is not rounded to one.
     package static func substring(upToUTF16Offset offset: Int, in text: String) -> String {
         let clampedOffset = max(0, min(offset, utf16Length(of: text)))
         return substring(
@@ -85,7 +91,7 @@ internal enum UTF16RangeConverter {
         substring(upToUTF16Offset: offset, in: text).last
     }
 
-    /// Expands a UTF-16 range to valid Swift `String` character boundaries.
+    /// Clamps a UTF-16 range to the text, then expands it to `Character` boundaries.
     package static func characterAlignedRange(_ range: NSRange, in text: String) -> NSRange? {
         let textLength = utf16Length(of: text)
         let clampedRange = RangeValidationPolicy.clamp(range, toTextLength: textLength)

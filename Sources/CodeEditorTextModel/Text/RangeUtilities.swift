@@ -7,33 +7,81 @@ import Foundation
 #endif
 
 // swiftlint:disable missing_docs
-// Every method on the facade is a one-line delegation. Documentation lives
-// on the focused modules (`UTF16RangeConverter`, `RangeValidationPolicy`,
-// `LineRangeIndex`, `RangeSetOperations`, `RangeBatchPlanner`) so it doesn't
-// drift out of sync with two copies on every change.
+// Every method on the facade is a one-line delegation. The conversion and
+// validation members document the caller contract here because the focused
+// types are internal, so package consumers never see comments on those types.
+// The line, set, and batching members are still documented only on
+// `LineRangeIndex`, `RangeSetOperations`, and `RangeBatchPlanner`.
 
 // MARK: - TextRangeUtilities (Public Facade)
 
-/// Compatibility facade over the focused range modules. Every method is a
-/// one-line delegation; the implementations live in `UTF16RangeConverter`,
-/// `RangeValidationPolicy`, `LineRangeIndex`, `RangeSetOperations`, and
-/// `RangeBatchPlanner`. New code should prefer the focused modules directly.
+/// Range conversion, validation, and arithmetic for text addressed by `NSRange`.
 ///
-/// All offsets and lengths are UTF-16 code units to match `NSRange` and TextKit.
+/// This facade is the supported entry point for any code outside the
+/// `CodeEditorTextModel` target, including the package's other targets. Each
+/// method delegates to a focused type (`UTF16RangeConverter`,
+/// `RangeValidationPolicy`, `LineRangeIndex`, `RangeSetOperations`, or
+/// `RangeBatchPlanner`). Those types are internal: prefer them in new code
+/// inside the target, and use this facade everywhere else.
+///
+/// ## Units and bounds
+///
+/// Offsets and lengths are UTF-16 code units, matching `NSRange` and TextKit,
+/// not `Character` counts. A range's end is exclusive, so an empty range at
+/// `utf16Length(of:)` is in bounds and represents a caret at the end of the
+/// document.
+///
+/// ## In bounds is not the same as convertible
+///
+/// Validation and clamping compare offsets with the text length only. A range
+/// can pass them and still split a surrogate pair or a combining sequence, in
+/// which case conversion to `Range<String.Index>` returns `nil`. For a range
+/// from an untrusted source, choose by what you need:
+///
+/// - To reject a range that splits a character, clamp it, then call
+///   `convert(_:in:)` and handle `nil`.
+/// - To grow it to whole characters, call `characterAlignedRange(_:in:)`,
+///   which also clamps.
+///
+/// The `String` and `NSRange` operations are pure functions with no shared
+/// state, so they can be called from any isolation domain. The overloads that
+/// take an `NSTextContentManager` read that object and must run where the
+/// caller is already allowed to use it.
 public enum TextRangeUtilities {
     // MARK: - Re-exposed Public Types
 
-    /// Result vocabulary for range validation. Backed by `RangeValidationPolicy.ValidationResult`.
+    /// Outcome of checking a range against a text length with `validateRange(_:in:)`
+    /// or `validateRange(_:textLength:)`.
     public enum RangeValidationResult {
+        /// The range is in bounds. It may be empty, and it may still split a character.
         case valid
+        /// The range is unusable and no replacement is suggested.
         case invalid(reason: ValidationFailureReason)
+        /// The range is out of bounds, and `correctedRange` is a suggested replacement.
+        ///
+        /// The suggestion is not validated again. Clamp it with
+        /// `clampRange(_:toTextLength:)` before using it to index text.
         case corrected(originalRange: NSRange, correctedRange: NSRange)
 
+        /// Why a range was rejected. Associated values are UTF-16 offsets.
+        ///
+        /// `validateRange` currently rejects ranges only with `negativeLength`
+        /// and `invalidLocation`. The other cases complete the vocabulary and
+        /// need handling only to keep a `switch` exhaustive.
         public enum ValidationFailureReason {
+            /// The location is below zero. `validateRange` reports this
+            /// condition as `corrected` instead.
             case negativeLocation
+            /// The length is below zero.
             case negativeLength
+            /// The end is past the text. `validateRange` reports this
+            /// condition as `corrected` instead.
             case exceedsTextBounds(textLength: Int)
+            /// The location is past the end of the text. A location equal to
+            /// `textLength` is allowed.
             case invalidLocation(location: Int, textLength: Int)
+            /// The range has no length. `validateRange` treats an in-bounds
+            /// empty range as `valid` instead.
             case emptyRange
         }
 
@@ -92,72 +140,148 @@ public enum TextRangeUtilities {
 
     // MARK: - Conversion (→ UTF16RangeConverter)
 
+    /// Converts a UTF-16 range, measured from the start of the document, to a TextKit 2 range.
+    ///
+    /// - Returns: `nil` if the location or length is negative, or if the content
+    ///   manager can't resolve either end.
     public static func convert(_ nsRange: NSRange, in textContentManager: NSTextContentManager) -> NSTextRange? {
         UTF16RangeConverter.convert(nsRange, in: textContentManager)
     }
 
+    /// Converts a TextKit 2 range to a UTF-16 range measured from the start of the document.
+    ///
+    /// Pass the content manager that produced `textRange`.
+    ///
+    /// - Returns: `nil` if the content manager reports `NSNotFound` for either offset.
     public static func convert(_ textRange: NSTextRange, in textContentManager: NSTextContentManager) -> NSRange? {
         UTF16RangeConverter.convert(textRange, in: textContentManager)
     }
 
+    /// Converts a Swift string range to a UTF-16 range.
+    ///
+    /// - Precondition: The indices in `range` are valid for `string`. Indices from
+    ///   a different string, or from before a mutation, are a programmer error.
     public static func convert(_ range: Range<String.Index>, in string: String) -> NSRange {
         UTF16RangeConverter.convert(range, in: string)
     }
 
+    /// Converts a UTF-16 range to a Swift string range without rounding or clamping.
+    ///
+    /// - Precondition: The location and length are not negative. Clamp a range
+    ///   from an untrusted source first.
+    /// - Returns: `nil` if the range extends past the end of `string`, has the
+    ///   location `NSNotFound`, or starts or ends inside a `Character`, such as
+    ///   between two surrogates or before a combining mark. An empty range at the
+    ///   end of the text converts to `endIndex..<endIndex`.
     public static func convert(_ nsRange: NSRange, in string: String) -> Range<String.Index>? {
         UTF16RangeConverter.convert(nsRange, in: string)
     }
 
+    /// The length of `text` in UTF-16 code units, which is also its end-of-document offset.
     public static func utf16Length(of text: String) -> Int {
         UTF16RangeConverter.utf16Length(of: text)
     }
 
+    /// The UTF-16 range that covers all of `text`, or `{0, 0}` for an empty string.
     public static func fullRange(in text: String) -> NSRange {
         UTF16RangeConverter.fullRange(in: text)
     }
 
+    /// Copies the text in a UTF-16 range.
+    ///
+    /// This has the same precondition and failure conditions as converting the
+    /// range with `convert(_:in:)`. An in-bounds empty range on a character
+    /// boundary returns an empty string, not `nil`.
     public static func substring(inUTF16Range range: NSRange, from text: String) -> String? {
         UTF16RangeConverter.substring(inUTF16Range: range, from: text)
     }
 
+    /// Copies the text before a UTF-16 offset.
+    ///
+    /// - Parameter offset: An offset on a `Character` boundary. Values outside
+    ///   the text are clamped to it, but an offset inside a character is not
+    ///   rounded to a boundary. Align it with `characterAlignedRange(_:in:)` first.
     public static func substring(upToUTF16Offset offset: Int, in text: String) -> String {
         UTF16RangeConverter.substring(upToUTF16Offset: offset, in: text)
     }
 
+    /// The whole character that ends at a UTF-16 offset, or `nil` at the start of the text.
+    ///
+    /// - Parameter offset: An offset on a `Character` boundary, clamped to the
+    ///   text in the same way as `substring(upToUTF16Offset:in:)`.
     public static func characterBeforeUTF16Offset(_ offset: Int, in text: String) -> Character? {
         UTF16RangeConverter.characterBeforeUTF16Offset(offset, in: text)
     }
 
+    /// Clamps a UTF-16 range to `text`, then expands it to whole characters.
+    ///
+    /// Use this when a range may split a character and including the whole
+    /// character is acceptable, for example when highlighting. An empty range
+    /// inside a character expands to that character, so don't use the result as
+    /// a caret position without checking its length.
+    ///
+    /// - Returns: The aligned range, or `nil` if no enclosing aligned range exists.
     public static func characterAlignedRange(_ range: NSRange, in text: String) -> NSRange? {
         UTF16RangeConverter.characterAlignedRange(range, in: text)
     }
 
     // MARK: - Validation (→ RangeValidationPolicy)
 
+    /// Checks a range against the UTF-16 length of `text` and explains any failure.
+    ///
+    /// This follows the same rules as `validateRange(_:textLength:)`. It does not
+    /// check character boundaries.
     public static func validateRange(_ range: NSRange, in text: String) -> RangeValidationResult {
         RangeValidationResult(RangeValidationPolicy.validateRange(range, in: text))
     }
 
+    /// Checks a range against a UTF-16 text length and explains any failure.
+    ///
+    /// Use this when you need the reason or a suggested replacement. Use
+    /// `isValid(_:in:)` for a yes-or-no answer, or `clampRange(_:toTextLength:)`
+    /// when any in-bounds range will do.
+    ///
+    /// - Parameter textLength: The text length in UTF-16 code units, not `String.count`.
     public static func validateRange(_ range: NSRange, textLength: Int) -> RangeValidationResult {
         RangeValidationResult(RangeValidationPolicy.validateRange(range, textLength: textLength))
     }
 
+    /// Whether a range has a nonnegative location and length and ends within `string`.
+    ///
+    /// An empty range at the end of the text is valid. `true` does not mean the
+    /// range can be converted: it may still start or end inside a character.
     public static func isValid(_ range: NSRange, in string: String) -> Bool {
         RangeValidationPolicy.isValid(range, in: string)
     }
 
+    /// Moves a range's location into `bounds`, then shortens its length to fit.
+    ///
+    /// This is not an intersection. A range that starts before `bounds` keeps as
+    /// much of its length as fits: `{0, 3}` clamped to `{2, 5}` is `{2, 3}`. Use
+    /// `intersect(_:_:)` for the overlap. A negative length becomes zero.
     public static func clampRange(_ range: NSRange, to bounds: NSRange) -> NSRange {
         RangeValidationPolicy.clampRange(range, to: bounds)
     }
 
+    /// Clamps a range to `0..<textLength`, in UTF-16 code units.
+    ///
+    /// A location past the end becomes an empty range at the end of the text.
+    /// The result is in bounds but may still split a character.
     public static func clampRange(_ range: NSRange, toTextLength textLength: Int) -> NSRange {
         RangeValidationPolicy.clamp(range, toTextLength: textLength)
     }
 
+    /// Clamps a range to the UTF-16 bounds of `string`.
+    ///
+    /// This follows the same rules as `clampRange(_:toTextLength:)`.
     public static func clamp(_ range: NSRange, to string: String) -> NSRange {
         RangeValidationPolicy.clamp(range, to: string)
     }
 
+    /// Clamps a range to a UTF-16 text length.
+    ///
+    /// This gives the same result as `clampRange(_:toTextLength:)` for any
+    /// nonnegative `textLength`. Prefer that method in new code.
     public static func normalizeRange(_ range: NSRange, textLength: Int) -> NSRange {
         RangeValidationPolicy.normalizeRange(range, textLength: textLength)
     }
