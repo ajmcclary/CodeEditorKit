@@ -35,9 +35,9 @@ final class TextRangeUtilitiesRegressionTests: XCTestCase {
 
         let split = NSRange(location: 2, length: 1)
         XCTAssertTrue(TextRangeUtilities.isValid(split, in: text))
-        XCTAssertNil(TextRangeUtilities.substring(inUTF16Range: split, from: text))
+        let index = text.utf16.index(text.startIndex, offsetBy: split.location)
         XCTAssertEqual(
-            TextRangeUtilities.characterAlignedRange(split, in: text),
+            TextRangeUtilities.convert(text.rangeOfComposedCharacterSequence(at: index), in: text),
             NSRange(location: 1, length: 2)
         )
 

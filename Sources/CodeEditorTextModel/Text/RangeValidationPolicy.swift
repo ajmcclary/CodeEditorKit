@@ -7,7 +7,7 @@ import Foundation
 /// distinguish "valid" from "corrected" from "invalid with reason".
 ///
 /// Checks compare offsets with the text length only. They don't detect a range
-/// that splits a character; use `UTF16RangeConverter` for that.
+/// that splits a character.
 ///
 /// Internal to this target; other targets and package consumers call
 /// `TextRangeUtilities`, which documents the full caller contract.

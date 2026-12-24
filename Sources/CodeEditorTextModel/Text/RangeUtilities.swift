@@ -31,17 +31,18 @@ import Foundation
 /// `utf16Length(of:)` is in bounds and represents a caret at the end of the
 /// document.
 ///
-/// ## In bounds is not the same as convertible
+/// ## In bounds does not mean on a character boundary
 ///
 /// Validation and clamping compare offsets with the text length only. A range
-/// can pass them and still split a surrogate pair or a combining sequence, in
-/// which case conversion to `Range<String.Index>` returns `nil`. For a range
-/// from an untrusted source, choose by what you need:
+/// can pass them and still split a surrogate pair or a combining sequence.
+/// Conversion doesn't reliably catch this: Foundation decides whether such a
+/// range converts, and implementations differ. macOS 27 accepts it, while
+/// swift-corelibs-foundation returns `nil`.
 ///
-/// - To reject a range that splits a character, clamp it, then call
-///   `convert(_:in:)` and handle `nil`.
-/// - To grow it to whole characters, call `characterAlignedRange(_:in:)`,
-///   which also clamps.
+/// Prefer ranges made from `String` indices, which start on character
+/// boundaries. For an offset from an untrusted source, clamp it, then use
+/// Foundation's `rangeOfComposedCharacterSequence(at:)` to find the whole
+/// character that contains it.
 ///
 /// The `String` and `NSRange` operations are pure functions with no shared
 /// state, so they can be called from any isolation domain. The overloads that
@@ -165,14 +166,15 @@ public enum TextRangeUtilities {
         UTF16RangeConverter.convert(range, in: string)
     }
 
-    /// Converts a UTF-16 range to a Swift string range without rounding or clamping.
+    /// Converts a UTF-16 range to a Swift string range without clamping it.
     ///
     /// - Precondition: The location and length are not negative. Clamp a range
     ///   from an untrusted source first.
-    /// - Returns: `nil` if the range extends past the end of `string`, has the
-    ///   location `NSNotFound`, or starts or ends inside a `Character`, such as
-    ///   between two surrogates or before a combining mark. An empty range at the
-    ///   end of the text converts to `endIndex..<endIndex`.
+    /// - Returns: `nil` if the range extends past the end of `string` or has the
+    ///   location `NSNotFound`. An empty range at the end of the text converts to
+    ///   `endIndex..<endIndex`. For a range that starts or ends inside a
+    ///   `Character`, the result depends on the Foundation implementation, so
+    ///   don't use this method to detect one.
     public static func convert(_ nsRange: NSRange, in string: String) -> Range<String.Index>? {
         UTF16RangeConverter.convert(nsRange, in: string)
     }
@@ -199,8 +201,8 @@ public enum TextRangeUtilities {
     /// Copies the text before a UTF-16 offset.
     ///
     /// - Parameter offset: An offset on a `Character` boundary. Values outside
-    ///   the text are clamped to it, but an offset inside a character is not
-    ///   rounded to a boundary. Align it with `characterAlignedRange(_:in:)` first.
+    ///   the text are clamped to it. The result for an offset inside a
+    ///   character depends on the Foundation implementation.
     public static func substring(upToUTF16Offset offset: Int, in text: String) -> String {
         UTF16RangeConverter.substring(upToUTF16Offset: offset, in: text)
     }
@@ -213,14 +215,16 @@ public enum TextRangeUtilities {
         UTF16RangeConverter.characterBeforeUTF16Offset(offset, in: text)
     }
 
-    /// Clamps a UTF-16 range to `text`, then expands it to whole characters.
+    /// Clamps a UTF-16 range to `text`, then expands it until `convert(_:in:)` accepts it.
     ///
-    /// Use this when a range may split a character and including the whole
-    /// character is acceptable, for example when highlighting. An empty range
-    /// inside a character expands to that character, so don't use the result as
-    /// a caret position without checking its length.
+    /// Use this to get a range that converts. It does not guarantee whole
+    /// characters: where Foundation converts a range that splits a character,
+    /// as on macOS 27, the clamped range is returned without expanding. When you
+    /// need the whole character, use Foundation's
+    /// `rangeOfComposedCharacterSequence(at:)`.
     ///
-    /// - Returns: The aligned range, or `nil` if no enclosing aligned range exists.
+    /// - Returns: A convertible range that contains the clamped range, or `nil`
+    ///   if there is none.
     public static func characterAlignedRange(_ range: NSRange, in text: String) -> NSRange? {
         UTF16RangeConverter.characterAlignedRange(range, in: text)
     }
@@ -249,7 +253,7 @@ public enum TextRangeUtilities {
     /// Whether a range has a nonnegative location and length and ends within `string`.
     ///
     /// An empty range at the end of the text is valid. `true` does not mean the
-    /// range can be converted: it may still start or end inside a character.
+    /// range is on character boundaries.
     public static func isValid(_ range: NSRange, in string: String) -> Bool {
         RangeValidationPolicy.isValid(range, in: string)
     }

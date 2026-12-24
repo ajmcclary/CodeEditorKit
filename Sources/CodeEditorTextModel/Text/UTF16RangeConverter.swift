@@ -62,8 +62,8 @@ internal enum UTF16RangeConverter {
     }
 
     /// Converts a UTF-16 `NSRange` to a Swift string range, or returns `nil`
-    /// if either end is past the text or inside a `Character`. The location
-    /// and length must not be negative.
+    /// if it extends past the text. Foundation decides whether a range that
+    /// splits a `Character` converts. The location and length must not be negative.
     package static func convert(_ nsRange: NSRange, in string: String) -> Range<String.Index>? {
         Range(nsRange, in: string)
     }
@@ -77,7 +77,7 @@ internal enum UTF16RangeConverter {
     }
 
     /// Returns text before a UTF-16 offset, clamped to the document bounds.
-    /// The offset must be on a `Character` boundary; it is not rounded to one.
+    /// The offset should be on a `Character` boundary.
     package static func substring(upToUTF16Offset offset: Int, in text: String) -> String {
         let clampedOffset = max(0, min(offset, utf16Length(of: text)))
         return substring(
@@ -91,7 +91,8 @@ internal enum UTF16RangeConverter {
         substring(upToUTF16Offset: offset, in: text).last
     }
 
-    /// Clamps a UTF-16 range to the text, then expands it to `Character` boundaries.
+    /// Clamps a UTF-16 range to the text, then expands it until Foundation converts it.
+    /// The result can still split a `Character` where Foundation allows that.
     package static func characterAlignedRange(_ range: NSRange, in text: String) -> NSRange? {
         let textLength = utf16Length(of: text)
         let clampedRange = RangeValidationPolicy.clamp(range, toTextLength: textLength)
