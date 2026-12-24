@@ -40,9 +40,9 @@ import Foundation
 /// swift-corelibs-foundation returns `nil`.
 ///
 /// Prefer ranges made from `String` indices, which start on character
-/// boundaries. For an offset from an untrusted source, clamp it, then use
-/// Foundation's `rangeOfComposedCharacterSequence(at:)` to find the whole
-/// character that contains it.
+/// boundaries. For a range from an untrusted source, use
+/// `characterAlignedRange(_:in:)`, which clamps it and expands it to whole
+/// characters.
 ///
 /// The `String` and `NSRange` operations are pure functions with no shared
 /// state, so they can be called from any isolation domain. The overloads that
@@ -215,16 +215,15 @@ public enum TextRangeUtilities {
         UTF16RangeConverter.characterBeforeUTF16Offset(offset, in: text)
     }
 
-    /// Clamps a UTF-16 range to `text`, then expands it until `convert(_:in:)` accepts it.
+    /// Clamps a UTF-16 range to `text`, then expands each end outward to a
+    /// `Character` boundary.
     ///
-    /// Use this to get a range that converts. It does not guarantee whole
-    /// characters: where Foundation converts a range that splits a character,
-    /// as on macOS 27, the clamped range is returned without expanding. When you
-    /// need the whole character, use Foundation's
-    /// `rangeOfComposedCharacterSequence(at:)`.
+    /// Use this when a range may split a character and including the whole
+    /// character is acceptable. An empty range inside a character expands to
+    /// that character, so check the length before using the result as a caret
+    /// position. A range already on boundaries is only clamped.
     ///
-    /// - Returns: A convertible range that contains the clamped range, or `nil`
-    ///   if there is none.
+    /// - Returns: The aligned range, or `nil` if no enclosing aligned range exists.
     public static func characterAlignedRange(_ range: NSRange, in text: String) -> NSRange? {
         UTF16RangeConverter.characterAlignedRange(range, in: text)
     }

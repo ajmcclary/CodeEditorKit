@@ -91,8 +91,7 @@ internal enum UTF16RangeConverter {
         substring(upToUTF16Offset: offset, in: text).last
     }
 
-    /// Clamps a UTF-16 range to the text, then expands it until Foundation converts it.
-    /// The result can still split a `Character` where Foundation allows that.
+    /// Clamps a UTF-16 range to the text, then expands it to `Character` boundaries.
     package static func characterAlignedRange(_ range: NSRange, in text: String) -> NSRange? {
         let textLength = utf16Length(of: text)
         let clampedRange = RangeValidationPolicy.clamp(range, toTextLength: textLength)
